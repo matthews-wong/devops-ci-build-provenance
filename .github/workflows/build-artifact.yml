@@ -1,0 +1,60 @@
+name: build-artifact
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Least-privilege default; jobs grant extra scopes only where needed.
+permissions:
+  contents: read
+
+concurrency:
+  group: build-artifact-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    outputs:
+      hash: ${{ steps.hash.outputs.hash }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build sample artifact
+        run: |
+          mkdir -p dist
+          # Deterministic hello-world binary substitute (pure shell, no compiler needed).
+          printf '#!/usr/bin/env sh\necho "hello from %s @ %s"\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_SHA" > dist/hello.sh
+          chmod +x dist/hello.sh
+
+      - name: Compute SHA-256 digest
+        id: hash
+        run: |
+          cd dist
+          sha256sum hello.sh | base64 -w0 > hello.sh.sha256
+          echo "hash=$(cat hello.sh.sha256)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: hello-sh
+          path: dist/
+
+  provenance:
+    name: Generate SLSA provenance
+    needs: [build]
+    # slsa-github-generator requires these two scopes.
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+    # Must run on ubuntu (generator constraint).
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.0.0
+    with:
+      base64-subjects: ${{ needs.build.outputs.hash }}
+      upload-assets: ${{ github.event_name != 'pull_request' }}
