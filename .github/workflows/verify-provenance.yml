@@ -1,0 +1,57 @@
+name: verify-provenance
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to verify (e.g. v1.2.3)'
+        required: true
+        type: string
+      artifact-name:
+        description: 'Name of the artifact file to verify'
+        required: true
+        default: hello.sh
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify provenance for ${{ inputs.tag }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install slsa-verifier
+        run: |
+          curl -sSfL \
+            "https://github.com/slsa-framework/slsa-verifier/releases/download/v2.6.0/slsa-verifier-linux-amd64" \
+            -o /usr/local/bin/slsa-verifier
+          chmod +x /usr/local/bin/slsa-verifier
+          EXPECTED="$(curl -sSfL https://github.com/slsa-framework/slsa-verifier/releases/download/v2.6.0/slsa-verifier-linux-amd64.sha256)"
+          echo "$EXPECTED  /usr/local/bin/slsa-verifier" | sha256sum -c
+
+      - name: Download release artifact and provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ inputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.artifact-name }}" \
+            --pattern "*.intoto.jsonl"
+
+      - name: Verify SLSA provenance
+        run: |
+          slsa-verifier verify-artifact \
+            "${{ inputs.artifact-name }}" \
+            --provenance-path "$(ls *.intoto.jsonl | head -1)" \
+            --source-uri "github.com/${{ github.repository }}" \
+            --source-tag "${{ inputs.tag }}"
+
+      - name: Print provenance summary
+        run: |
+          slsa-verifier verify-artifact \
+            "${{ inputs.artifact-name }}" \
+            --provenance-path "$(ls *.intoto.jsonl | head -1)" \
+            --source-uri "github.com/${{ github.repository }}" \
+            --source-tag "${{ inputs.tag }}" \
+            --print-provenance 2>/dev/null | python3 -m json.tool
