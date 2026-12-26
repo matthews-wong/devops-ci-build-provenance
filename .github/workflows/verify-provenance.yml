@@ -41,17 +41,19 @@ jobs:
 
       - name: Verify SLSA provenance
         run: |
+          provenance=$(find . -maxdepth 1 -name '*.intoto.jsonl' | head -1)
           slsa-verifier verify-artifact \
             "${{ inputs.artifact-name }}" \
-            --provenance-path "$(ls *.intoto.jsonl | head -1)" \
+            --provenance-path "$provenance" \
             --source-uri "github.com/${{ github.repository }}" \
             --source-tag "${{ inputs.tag }}"
 
       - name: Print provenance summary
         run: |
+          provenance=$(find . -maxdepth 1 -name '*.intoto.jsonl' | head -1)
           slsa-verifier verify-artifact \
             "${{ inputs.artifact-name }}" \
-            --provenance-path "$(ls *.intoto.jsonl | head -1)" \
+            --provenance-path "$provenance" \
             --source-uri "github.com/${{ github.repository }}" \
             --source-tag "${{ inputs.tag }}" \
             --print-provenance 2>/dev/null | python3 -m json.tool
