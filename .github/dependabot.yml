@@ -1,0 +1,15 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: chore(deps)
+    # Dependabot will propose SHA-pinned upgrades so the repo
+    # stays current without sacrificing supply-chain safety.
+    groups:
+      actions:
+        patterns:
+          - '*'

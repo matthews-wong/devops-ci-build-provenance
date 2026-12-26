@@ -1,0 +1,3 @@
+# All workflow changes require a review to prevent accidental permission
+# escalations or removal of provenance steps.
+.github/workflows/ @matthews-wong
